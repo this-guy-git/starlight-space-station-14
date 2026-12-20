@@ -11,14 +11,16 @@ using Content.Shared.Weapons.Ranged.Events;
 using Content.Shared.Weapons.Ranged.Systems;
 using Content.Shared.Weapons.Hitscan.Components;
 using Content.Shared.Weapons.Hitscan.Events;
+using Content.Shared._Starlight.Computers.RemoteControl;
 using Robust.Shared.Audio;
 using Robust.Shared.Map;
 using Robust.Shared.Player;
 using Robust.Shared.Prototypes;
 using Robust.Shared.Utility;
-using Content.Shared.Mech.Components;
 using Robust.Server.GameObjects;
 using Robust.Shared.Random;
+using Content.Shared._Starlight.CCVar;
+using Robust.Shared.Configuration;
 
 namespace Content.Server.Weapons.Ranged.Systems;
 
@@ -29,16 +31,15 @@ public sealed partial class GunSystem : SharedGunSystem
 
 #region Starlight
     [Dependency] private TransformSystem _transform = default!;
+    [Dependency] private INetConfigurationManager _netConfig = default!;
+
+    private bool PredictsHitscans(ICommonSession session)
+        => _netConfig.GetClientCVar(session.Channel, StarlightCCVars.HitscanPrediction);
 #endregion Starlight
 
-    private const float DamagePitchVariation = 0.05f;
+    // Starlight-edit: DamagePitchVariation moved to SharedGunSystem
 
-    public override void Initialize()
-    {
-        base.Initialize();
-        SubscribeLocalEvent<BallisticAmmoProviderComponent, PriceCalculationEvent>(OnBallisticPrice);
-    }
-
+    [SubscribeLocalEvent] // Starlight-edit: attribute
     private void OnBallisticPrice(Entity<BallisticAmmoProviderComponent> ent, ref PriceCalculationEvent args)
     {
         if (string.IsNullOrEmpty(ent.Comp.Proto) || ent.Comp.UnspawnedCount == 0)
@@ -124,12 +125,12 @@ public sealed partial class GunSystem : SharedGunSystem
                     else
                     {
                         userImpulse = false;
-                        Audio.PlayPredicted(gun.Comp.SoundEmpty, gun, user);
+                        PlayPredictedAudio(gun.Comp.SoundEmpty, gun, user); // Starlight
                     }
 
                     // Something like ballistic might want to leave it in the container still
                     if (!cartridge.DeleteOnSpawn && !Containers.IsEntityInContainer(ent!.Value) && !gun.Comp.Pump)
-                        EjectCartridge(ent!.Value, angle);
+                        EjectCartridge(ent!.Value, angle, user: user); // Starlight-edit: predicted sound
 
                     Dirty(ent!.Value, cartridge);
                     break;
@@ -159,11 +160,11 @@ public sealed partial class GunSystem : SharedGunSystem
 
                     Del(ent);
 
-                    Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);
+                    PlayPredictedAudio(gun.Comp.SoundGunshotModified, gun, user); // Starlight
                     fired = true; // Starlight
                     break;
                 default:
-                    throw new ArgumentOutOfRangeException();
+                    throw new ArgumentOutOfRangeException($"This type of ammo is unsupported! {shootable}"); // Starlight-edit: exception message
             }
         }
 
@@ -176,12 +177,12 @@ public sealed partial class GunSystem : SharedGunSystem
         void CreateAndFireProjectiles(EntityUid ammoEnt, AmmoComponent ammoComp)
         {
             // Startlight-edit: start
-            var isMechShooter = user != null && TryComp<MechPilotComponent>(user.Value, out _);
-            const float MechMuzzleOffset = 0.8f;
+            var isMountedShooter = RideVehicles.GetRideVehicle(user) != null; // Starlight
+            const float MountedMuzzleOffset = 0.8f;
 
             EntityCoordinates SpawnFrom(Angle angle)
             {
-                if (!isMechShooter)
+                if (!isMountedShooter) // Starlight
                     return fromEnt;
 
                 var localAngle = angle;
@@ -192,7 +193,7 @@ public sealed partial class GunSystem : SharedGunSystem
                 }
 
                 var dir = localAngle.ToVec().Normalized();
-                return fromEnt.Offset(dir * MechMuzzleOffset);
+                return fromEnt.Offset(dir * MountedMuzzleOffset);
             }
             // Startlight-edit: end
             if (TryComp<ProjectileSpreadComponent>(ammoEnt, out var ammoSpreadComp))
@@ -200,7 +201,7 @@ public sealed partial class GunSystem : SharedGunSystem
                 // Starlight-edit: the pattern follows recoil/movement spread and every pellet deviates randomly
                 var angles = GetPelletAngles(gun, ammoSpreadComp, mapDirection.ToAngle(), ammoIndex);
                 // Startlight-edit: start
-                if (isMechShooter)
+                if (isMountedShooter) // Starlight
                 {
                     var spawn = SpawnFrom(angles[0]);
                     _transform.SetCoordinates(ammoEnt, Transform(ammoEnt), spawn);
@@ -212,7 +213,7 @@ public sealed partial class GunSystem : SharedGunSystem
                 for (var i = 1; i < ammoSpreadComp.Count; i++)
                 {
                     // Startlight-edit: start
-                    var spawn = isMechShooter ? SpawnFrom(angles[i]) : fromEnt;
+                    var spawn = isMountedShooter ? SpawnFrom(angles[i]) : fromEnt; // Starlight
                     var newuid = Spawn(ammoSpreadComp.Proto, spawn);
                     // Startlight-edit: end
                     ShootOrThrow(newuid, angles[i].ToVec(), gunVelocity, gun, user, GetHitscanSeed(gun, ammoIndex, i)); // Starlight-edit
@@ -222,7 +223,7 @@ public sealed partial class GunSystem : SharedGunSystem
             else
             {
                 // Startlight-edit: start
-                if (isMechShooter)
+                if (isMountedShooter) // Starlight
                 {
                     var spawn = SpawnFrom(mapDirection.ToAngle());
                     _transform.SetCoordinates(ammoEnt, Transform(ammoEnt), spawn);
@@ -233,7 +234,7 @@ public sealed partial class GunSystem : SharedGunSystem
             }
 
             MuzzleFlash(gun, ammoComp, mapDirection.ToAngle(), user);
-            Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);
+            PlayPredictedAudio(gun.Comp.SoundGunshotModified, gun, user); // Starlight
         }
     }
 
@@ -289,8 +290,10 @@ public sealed partial class GunSystem : SharedGunSystem
     {
         var filter = Filter.Pvs(gunUid, entityManager: EntityManager);
 
-        if (TryComp<ActorComponent>(user, out var actor))
+        // Starlight - start
+        if (TryComp<ActorComponent>(EntityManager.GetPredictedAudioUser(user), out var actor))
             filter.RemovePlayer(actor.PlayerSession);
+        // Starlight - end
 
         RaiseNetworkEvent(message, filter);
     }
@@ -303,27 +306,29 @@ public sealed partial class GunSystem : SharedGunSystem
         // 1. Entity specific sound
         // 2. Ammo's sound
         // 3. Nothing
-        var playedSound = false;
-
-        if (!forceWeaponSound && modifiedDamage != null && modifiedDamage.GetTotal() > 0 && TryComp<RangedDamageSoundComponent>(otherEntity, out var rangedSound))
-        {
-            var type = SharedMeleeWeaponSystem.GetHighestDamageSound(modifiedDamage, ProtoManager);
-
-            if (type != null && rangedSound.SoundTypes?.TryGetValue(type, out var damageSoundType) == true)
-            {
-                Audio.PlayPvs(damageSoundType, otherEntity, AudioParams.Default.WithVariation(DamagePitchVariation));
-                playedSound = true;
-            }
-            else if (type != null && rangedSound.SoundGroups?.TryGetValue(type, out var damageSoundGroup) == true)
-            {
-                Audio.PlayPvs(damageSoundGroup, otherEntity, AudioParams.Default.WithVariation(DamagePitchVariation));
-                playedSound = true;
-            }
-        }
-
-        if (!playedSound && weaponSound != null)
-        {
-            Audio.PlayPvs(weaponSound, otherEntity);
-        }
+        // Starlight-edit: the choice moved to SharedGunSystem.GetImpactSound, so the client can predict it
+        PlayImpactSound(otherEntity, modifiedDamage, weaponSound, forceWeaponSound, null);
     }
+
+    #region Starlight
+    public override void PlayImpactSound(EntityUid otherEntity, DamageSpecifier? modifiedDamage, SoundSpecifier? weaponSound, bool forceWeaponSound, EntityUid? shooter)
+    {
+        DebugTools.Assert(!Deleted(otherEntity), "Impact sound entity was deleted");
+
+        var sound = GetImpactSound(otherEntity, modifiedDamage, weaponSound, forceWeaponSound, out var variation);
+        if (sound == null)
+            return;
+
+        var filter = Filter.Pvs(otherEntity, entityManager: EntityManager);
+
+        // Starlight - start
+        if (TryComp<ActorComponent>(EntityManager.GetPredictedAudioUser(shooter), out var actor)
+            && PredictsHitscans(actor.PlayerSession))
+            filter.RemovePlayer(actor.PlayerSession);
+        // Starlight - end
+
+        Audio.PlayEntity(sound, filter, otherEntity, true,
+            variation ? AudioParams.Default.WithVariation(DamagePitchVariation) : null);
+    }
+    #endregion
 }

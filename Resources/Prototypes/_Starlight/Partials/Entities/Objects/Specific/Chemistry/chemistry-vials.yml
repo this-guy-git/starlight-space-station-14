@@ -1,0 +1,32 @@
+- type: !PartialOnly entity
+  id: BaseChemistryVial
+  components:
+  - type: Tag
+    tags:
+    - Vial
+
+- type: !PartialOnly entity
+  id: ChemistryEmptyAmpoule
+  components:
+  - type: Destructible
+    thresholds: !Clear
+    - trigger: !type:DamageTrigger
+        damage: 200
+      behaviors:
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]
+    - trigger: !type:DamageTrigger
+        damage: 5
+      behaviors:
+      - !type:PlaySoundBehavior
+        sound:
+          collection: GlassBreak
+      - !type:SpillBehavior { }
+      - !type:SpawnEntitiesBehavior
+        spawn:
+          ShardGlass:
+            min: 0
+            max: 1
+        transferForensics: true
+      - !type:DoActsBehavior
+        acts: [ "Destruction" ]

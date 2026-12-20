@@ -17,6 +17,7 @@
   color: "#2253b5"
   longRange: true
 
+# Soviet
 - type: radioChannel
   id: Soviet
   name: chat-radio-soviet
@@ -28,15 +29,26 @@
     sprite: _Starlight/Interface/Radial/Radio/channel_icons.rsi
     state: communist
 
+# Gorlex
+- type: radioChannel
+  id: Gorlex
+  name: chat-radio-gorlex
+  keycode: "0"
+  frequency: 9001
+  color: "#eb2e21"
+  longRange: true
+
+# Expeditions
 - type: radioChannel
   id: Expedition
   name: chat-radio-expedition
   keycode: "o"
-  frequency: 1550
+  frequency: 1489
   color: "#963dca"
   # long range since otherwise it'd defeat the point of a handheld radio independent of telecomms
   longRange: true
 
+# Trans-Solar Federation
 - type: radioChannel
   id: TSF
   name: chat-radio-tsf
@@ -46,6 +58,7 @@
   longRange: true
   # For merchant-type admemes/events
 
+# Merchant
 - type: radioChannel
   id: Merchant
   name: chat-radio-merchant
@@ -54,11 +67,12 @@
   color: "#ffce2e"
   # For Blackstar mercenaries
 
+# Mercenary
 - type: radioChannel
   id: Blackstar
   name: chat-radio-blackstar
   keycode: "r"
-  frequency: 1452
+  frequency: 2452
   color: "#896e14"
   longRange: true
 
@@ -77,7 +91,7 @@
   id: Aspace
   name: chat-radio-aspace
   keycode: "q"
-  frequency: 9999
+  frequency: 9989
   color: "#ab489f"
 
   # for admeme stuff specifically, globally address all of your stinky goobers
@@ -157,3 +171,29 @@
   color: "#8f6741"
   longRange: true
   autoTranslate: Xenomind
+
+- type: radioChannel
+  id: XenoCongressRadio
+  name: language-Xeno-name
+  frequency: 77785
+  color: "#8b32ff"
+  longRange: true
+  autoTranslate: Xenocongress
+  anonymousAlias: "Individual {0}"
+
+- type: radioChannel
+  id: XenoQueenRadio
+  name: language-Xeno-name
+  frequency: 77786
+  color: "#6f00ff"
+  longRange: true
+  autoTranslate: Xenoqueen
+  anonymousAlias: "Voice {0}"
+
+- type: radioChannel
+  id: SporeRadio
+  name: language-Spore-name
+  frequency: 77785
+  color: "#b2c21f"
+  longRange: true
+  autoTranslate: Spore

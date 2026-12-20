@@ -16,7 +16,7 @@ public sealed partial class StorageSystem : SharedStorageSystem
     {
         base.Initialize();
         SubscribeLocalEvent<StorageComponent, BeforeExplodeEvent>(OnExploded);
-        SubscribeLocalEvent<StorageFillComponent, MapInitEvent>(OnStorageFillMapInit);
+        // SubscribeLocalEvent<StorageFillComponent, MapInitEvent>(OnStorageFillMapInit); // Starlight-edit: fully migrated to EntityTableContainerFill
     }
 
     private void OnExploded(Entity<StorageComponent> ent, ref BeforeExplodeEvent args)
@@ -29,6 +29,8 @@ public sealed partial class StorageSystem : SharedStorageSystem
         Angle initialRotation, EntityUid? user = null)
     {
         var filter = Filter.Pvs(uid).RemoveWhereAttachedEntity(e => e == user);
-        RaiseNetworkEvent(new PickupAnimationEvent(GetNetEntity(uid), GetNetCoordinates(initialCoordinates), GetNetCoordinates(finalCoordinates), initialRotation), filter);
+        // Starlight: Remote Implementation
+        NetEntity? userNetEntity = user is { } actor ? GetNetEntity(actor) : null;
+        RaiseNetworkEvent(new PickupAnimationEvent(GetNetEntity(uid), GetNetCoordinates(initialCoordinates), GetNetCoordinates(finalCoordinates), initialRotation, userNetEntity), filter);
     }
 }

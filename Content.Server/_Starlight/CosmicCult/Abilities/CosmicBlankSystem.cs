@@ -1,16 +1,19 @@
 using System.Collections.Immutable;
 using Content.Server._Starlight.CosmicCult.Components;
 using Content.Server._Starlight.Bluespace;
+using Content.Server.NPC.Systems;
 using Content.Server.Popups;
 using Content.Shared._Starlight.CosmicCult;
 using Content.Shared._Starlight.CosmicCult.Components;
 using Content.Shared._Starlight.CosmicCult.Components.Examine;
 using Content.Shared.DoAfter;
 using Content.Shared.Effects;
+using Content.Shared.Humanoid;
 using Content.Shared.IdentityManagement;
 using Content.Shared.Mind;
 using Content.Shared.Mind.Components;
 using Content.Shared.Mobs.Systems;
+using Content.Shared.Movement.Components;
 using Content.Shared.NPC;
 using Content.Shared.Stunnable;
 using Robust.Shared.Audio;
@@ -24,63 +27,21 @@ namespace Content.Server._Starlight.CosmicCult.Abilities;
 
 public sealed partial class CosmicBlankSystem : EntitySystem
 {
-    [Dependency] private MobStateSystem _mobState = default!;
     [Dependency] private CosmicCultSystem _cult = default!;
     [Dependency] private IGameTiming _timing = default!;
     [Dependency] private IRobustRandom _random = default!;
     [Dependency] private PopupSystem _popup = default!;
     [Dependency] private SharedAudioSystem _audio = default!;
     [Dependency] private SharedColorFlashEffectSystem _color = default!;
-    [Dependency] private SharedCosmicCultSystem _cosmicCult = default!;
-    [Dependency] private SharedDoAfterSystem _doAfter = default!;
     [Dependency] private SharedMindSystem _mind = default!;
     [Dependency] private SharedStunSystem _stun = default!;
-    [Dependency] private EntityLookupSystem _lookup = default!;
+    [Dependency] private NPCSystem _npc = default!;
 
     public override void Initialize()
     {
         base.Initialize();
 
-        SubscribeLocalEvent<CosmicCultComponent, EventCosmicBlank>(OnCosmicBlank);
         SubscribeLocalEvent<CosmicCultComponent, EventCosmicBlankDoAfter>(OnCosmicBlankDoAfter);
-    }
-
-    private void OnCosmicBlank(Entity<CosmicCultComponent> uid, ref EventCosmicBlank args)
-    {
-        if (_cosmicCult.EntityIsCultist(args.Target) || HasComp<CosmicBlankComponent>(args.Target) || HasComp<ActiveNPCComponent>(args.Target) || !_mobState.IsAlive(args.Target))
-        {
-            _popup.PopupEntity(Loc.GetString("cosmicability-generic-fail"), uid, uid);
-            return;
-        }
-
-        foreach (var entity in _lookup.GetEntitiesIntersecting(Transform(uid).Coordinates))
-            if (HasComp<NullSpaceBlockerComponent>(entity))
-            {
-                _popup.PopupEntity(Loc.GetString("cosmicability-generic-fail"), uid, uid);
-                return;
-            }
-
-        if (args.Handled)
-            return;
-
-        // Target is in Nullspace? Shunt it!
-        if (HasComp<NullSpaceComponent>(args.Target))
-        {
-            var ev = new NullSpaceShuntEvent();
-            RaiseLocalEvent(args.Target, ref ev);
-        }
-
-        var doargs = new DoAfterArgs(EntityManager, uid, uid.Comp.CosmicBlankDelay, new EventCosmicBlankDoAfter(), uid, args.Target)
-        {
-            DistanceThreshold = 1.5f,
-            Hidden = false,
-            BreakOnDamage = true,
-            BreakOnMove = true,
-            BreakOnDropItem = true,
-        };
-        args.Handled = true;
-        _doAfter.TryStartDoAfter(doargs);
-        _popup.PopupEntity(Loc.GetString("cosmicability-blank-begin", ("target", Identity.Entity(uid, EntityManager))), uid, args.Target);
     }
 
     public override void Update(float frameTime)
@@ -96,6 +57,7 @@ public sealed partial class CosmicBlankSystem : EntitySystem
                     continue;
                 mind.PreventGhosting = false;
                 _mind.TransferTo(mindEnt, comp.OriginalBody);
+                EnsureComp<InputMoverComponent>(comp.OriginalBody);
                 RemComp<CosmicBlankComponent>(comp.OriginalBody);
                 RemComp<CosmicCultExamineComponent>(comp.OriginalBody);
                 _popup.PopupEntity(Loc.GetString("cosmicability-blank-return"), comp.OriginalBody, comp.OriginalBody);
@@ -120,6 +82,7 @@ public sealed partial class CosmicBlankSystem : EntitySystem
         EnsureComp<CosmicBlankComponent>(target);
         var examine = EnsureComp<CosmicCultExamineComponent>(target);
         examine.CultistText = "cosmic-examine-text-abilityblank";
+        examine.OthersText = "cosmic-examine-text-abilityblank";
 
         _popup.PopupEntity(Loc.GetString("cosmicability-blank-success", ("target", Identity.Entity(target, EntityManager))), uid, uid);
         var tgtpos = Transform(target).Coordinates;
@@ -144,6 +107,7 @@ public sealed partial class CosmicBlankSystem : EntitySystem
         inVoid.OriginalBody = target;
         inVoid.ExitVoidTime = _timing.CurTime + comp.CosmicBlankDuration;
         _mind.TransferTo(mindEnt, mobUid);
+        _npc.SleepNPC(target); // AI tries to take over when shunted, so we make sure it doesn't
         _stun.TryKnockdown(target, comp.CosmicBlankDuration + TimeSpan.FromSeconds(2), true);
         _popup.PopupEntity(Loc.GetString("cosmicability-blank-transfer"), mobUid, mobUid);
         _audio.PlayPvs(comp.BlankSFX, spawnTgt, AudioParams.Default.WithVolume(6f));

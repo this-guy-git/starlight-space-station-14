@@ -1,6 +1,6 @@
 - type: entity
   name: fancy cane
-  parent: [ BaseItem, BaseCommandContraband ]
+  parent: [ BaseItem, BaseNanoTrasenContraband ]
   id: CaneNT
   description: A cane with special engraving on it. It seems well suited for fending off assailants...
   components:
@@ -40,9 +40,6 @@
         startingItem: PowerCellMicroreactor # A little treat for our hard working paperwork jockies.
         disableEject: true # No ejects little one.
         swap: false
-        blacklist:
-          tags:
-          - MechReactor
   - type: PowerCellSlot
     cellSlotId: cell_slot
   - type: ContainerContainer

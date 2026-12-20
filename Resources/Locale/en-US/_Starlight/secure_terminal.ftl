@@ -32,6 +32,8 @@ secure-terminal-countdown-label = Activating in {$minutes}m {$seconds}s…
 
 secure-terminal-fee-note = Processing fee: {$fee}
 secure-terminal-salary-note = Changes to salaries:
+secure-terminal-salary-source-everyone = Everyone
+secure-terminal-salary-source-interstellar-trade-guild = Interstellar Trade Guild
 secure-terminal-delay-note = { $minutes ->
     [1] ETA: 1 minute after authorization.
    *[other] ETA: {$minutes} minutes after authorization.
@@ -113,6 +115,7 @@ secure-terminal-chief-medical-officer-name = Chief Medical Officer
 secure-terminal-civilian-leadership-name = Civilian Leadership
 secure-terminal-command-name = Command
 secure-terminal-engineering-leadership-name = Engineering Leadership
+secure-terminal-executive-authority-name = Executive Authority
 secure-terminal-head-of-security-name = Head of Security
 secure-terminal-med-and-science-leadership-name = Medical and Science Leadership
 secure-terminal-medical-leadership-name = Medical Leadership
@@ -124,7 +127,7 @@ secure-terminal-security-name = Security
 secure-terminal-warops-security-name = Nuclear Response Team
 secure-terminal-warops-security-desc = Deploys an ERT Security detail specialized for War Ops. Only available during War Ops.
                                        Use when the station is under direct armed assault during a declared War Ops.
-secure-terminal-warops-security-announcement = An Emergency Response Team — Security Specialized detail — has been authorized and is en route. Estimated arrival: 30 minutes.
+secure-terminal-warops-security-announcement = An Emergency Response Team — Security Specialized detail — has been authorized and is en route. Estimated arrival: 50 minutes.
 
 secure-terminal-ert-security-name = ERT Security
 secure-terminal-ert-security-desc = Deploys an ERT Security detail.
@@ -226,7 +229,7 @@ secure-terminal-end-emergency-station-announcement = Access restrictions on all 
 
 secure-terminal-unlock-escape-pods-name = Unlock escape pods
 secure-terminal-unlock-escape-pods-desc = Escape pods will be unlocked and crew can launch them at will
-secure-terminal-unlock-escape-pods-announcement = Command has authorized escape pods to be used for evacuation
+secure-terminal-unlock-escape-pods-announcement = Command has authorized escape pods to be used for evacuation. They will be ready to launch in 1 minute.
 
 secure-terminal-ui-veto = Veto
 secure-terminal-insufficient-funds = Insufficient funds. Required: { $fee }₡

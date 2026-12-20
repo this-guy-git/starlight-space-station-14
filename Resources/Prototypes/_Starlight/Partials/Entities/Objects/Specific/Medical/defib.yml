@@ -1,0 +1,8 @@
+- type: !PartialOnly entity
+  id: DefibrillatorSyndicate
+  components:
+  - type: ItemToggleMeleeWeapon
+    activatedDamage:
+      types:
+        Blunt: !Remove
+        Shock: 10 # 16 -> 10

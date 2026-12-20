@@ -1,0 +1,6 @@
+- type: !PartialOnly entity
+  id: Floodlight
+  components:
+  - type: PointLight
+    energy: 2
+    softness: 0.9

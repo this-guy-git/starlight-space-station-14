@@ -1,10 +1,11 @@
-﻿using System.Numerics;
+using System.Numerics;
 using Content.Client.Animations;
 using Content.Client.Gameplay;
 using Content.Client.Items;
 using Content.Client.Weapons.Ranged.Components;
 using Content.Shared.Camera;
 using Content.Shared.CCVar;
+using Content.Shared._Starlight.Computers.RemoteControl;
 using Content.Shared.CombatMode;
 using Content.Shared.Damage;
 using Content.Shared.Weapons.Hitscan.Components;
@@ -30,7 +31,6 @@ using SharedGunSystem = Content.Shared.Weapons.Ranged.Systems.SharedGunSystem;
 using TimedDespawnComponent = Robust.Shared.Spawners.TimedDespawnComponent;
 using Content.Client.DisplacementMap;
 using Content.Shared._Starlight.Effects;
-using Content.Shared.Mech.Components;
 using Content.Shared._Starlight.Utility;
 using Content.Shared._Starlight.CCVar;
 using Robust.Shared.Timing;
@@ -144,7 +144,10 @@ public sealed partial class GunSystem : SharedGunSystem
     {
         var delay = 0f;
         // Starlight-start: Prediction
-        var first = TryConsumePredictedHitscan(ev) ? 1 : 0;
+        var first = TryConsumePredictedHitscan(ev);
+
+        if (first == 0 && IsOwnPredictedShot(ev))
+            PlayPredictedImpactSound(ev);
         for (var i = first; i < ev.Traces.Count; i++)
             delay = FireEffect(ev, delay, ev.Traces[i]);
         // Starlight-end
@@ -400,22 +403,21 @@ public sealed partial class GunSystem : SharedGunSystem
     {
         base.Update(frameTime);
 
+        // Starlight - start
+        if (_player.LocalEntity is not EntityUid entity) return;
+        // I checked this change. Calling this directly cost 1 additional enum and makes it more accurate
+        ContinuePredictedBursts(entity);
+        if (_remoteControl.ControlledEntity is { } remoteEntity && remoteEntity != entity)
+            ContinuePredictedBursts(remoteEntity);
+
         if (!Timing.IsFirstTimePredicted)
             return;
 
-        var entityNull = _player.LocalEntity;
-
-        if (entityNull == null || !TryComp<CombatModeComponent>(entityNull, out var combat) || !combat.IsInCombatMode)
+        if (!TryComp<CombatModeComponent>(entity, out var combat) || !combat.IsInCombatMode)
         {
             return;
         }
-
-        var entity = entityNull.Value;
-
-        if (TryComp<MechPilotComponent>(entity, out var mechPilot))
-        {
-            entity = mechPilot.Mech;
-        }
+        // Starlight - end
 
         if (!TryGetGun(entity, out var gun))
         {
@@ -424,7 +426,7 @@ public sealed partial class GunSystem : SharedGunSystem
 
         var useKey = gun.Comp.UseKey ? EngineKeyFunctions.Use : EngineKeyFunctions.UseSecondary;
 
-        if (_inputSystem.CmdStates.GetState(useKey) != BoundKeyState.Down && !gun.Comp.BurstActivated)
+        if (_inputSystem.CmdStates.GetState(useKey) != BoundKeyState.Down) // Starlight-edit
         {
             if (gun.Comp.ShotCounter != 0)
                 RaisePredictiveEvent(new RequestStopShootEvent { Gun = GetNetEntity(gun) });
@@ -459,6 +461,7 @@ public sealed partial class GunSystem : SharedGunSystem
             Coordinates = GetNetCoordinates(coordinates),
             Gun = GetNetEntity(gun),
             Continuous = _cfg.GetCVar(CCVars.ControlHoldToAttackRanged),
+            Tick = Timing.CurTick, // Starlight
         });
     }
 
@@ -486,7 +489,7 @@ public sealed partial class GunSystem : SharedGunSystem
             ammoIndex++; // Starlight
             if (throwItems)
             {
-                Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user); // Starlight-edit: fix pneumatic cannon sounds
+                PlayPredictedAudio(gun.Comp.SoundGunshotModified, gun, user); // Starlight - predicted gunshot audio for remote shooters
                 Recoil(user, direction, gun.Comp.CameraRecoilScalarModified);
                 fired = true; // Starlight
                 if (IsClientSide(ent!.Value))
@@ -504,7 +507,7 @@ public sealed partial class GunSystem : SharedGunSystem
                     {
                         SetCartridgeSpent(ent!.Value, cartridge, true);
                         MuzzleFlash(gun, cartridge, worldAngle, user);
-                        Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);
+                        PlayPredictedAudio(gun.Comp.SoundGunshotModified, gun, user); // Starlight
                         Recoil(user, direction, gun.Comp.CameraRecoilScalarModified);
                         fired = true; // Starlight
                         PredictCartridge(gun, cartridge.Prototype, ammoIndex, fromMap, mapDirection, user); // Starlight
@@ -515,8 +518,13 @@ public sealed partial class GunSystem : SharedGunSystem
                     else
                     {
                         userImpulse = false;
-                        Audio.PlayPredicted(gun.Comp.SoundEmpty, gun, user);
+                        PlayPredictedAudio(gun.Comp.SoundEmpty, gun, user); // Starlight
                     }
+
+                    // Starlight-start
+                    if (!cartridge.DeleteOnSpawn && !Containers.IsEntityInContainer(ent!.Value) && !gun.Comp.Pump)
+                        PlayPredictedAudio(cartridge.EjectSound, gun, user, EjectSoundParams); // Starlight
+                    // Starlight-end
 
                     if (IsClientSide(ent!.Value))
                         Del(ent.Value);
@@ -524,7 +532,7 @@ public sealed partial class GunSystem : SharedGunSystem
                     break;
                 case AmmoComponent newAmmo:
                     MuzzleFlash(gun, newAmmo, worldAngle, user);
-                    Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);
+                    PlayPredictedAudio(gun.Comp.SoundGunshotModified, gun, user); // Starlight
                     Recoil(user, direction, gun.Comp.CameraRecoilScalarModified);
                     fired = true; // Starlight
                     if (IsClientSide(ent!.Value))
@@ -533,7 +541,7 @@ public sealed partial class GunSystem : SharedGunSystem
                         RemoveShootable(ent.Value);
                     break;
                 case HitscanAmmoComponent:
-                    Audio.PlayPredicted(gun.Comp.SoundGunshotModified, gun, user);
+                    PlayPredictedAudio(gun.Comp.SoundGunshotModified, gun, user); // Starlight
                     Recoil(user, direction, gun.Comp.CameraRecoilScalarModified);
                     fired = true; // Starlight
                     // Starlight-start
@@ -679,6 +687,6 @@ public sealed partial class GunSystem : SharedGunSystem
         _animPlayer.Play((gunUid, uidPlayer), animTwo, "muzzle-flash-light");
     }
 
-    // TODO: Move RangedDamageSoundComponent to shared so this can be predicted.
+    // Starlight: it is shared now; hitscan impact sounds are predicted in GunSystem.Prediction.cs.
     public override void PlayImpactSound(EntityUid otherEntity, DamageSpecifier? modifiedDamage, SoundSpecifier? weaponSound, bool forceWeaponSound) { }
 }

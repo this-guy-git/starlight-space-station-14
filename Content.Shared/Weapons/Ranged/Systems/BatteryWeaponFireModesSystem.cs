@@ -7,16 +7,12 @@ using Content.Shared.Verbs;
 using Content.Shared.Weapons.Ranged.Components;
 using Content.Shared.Weapons.Ranged.Events;
 using Robust.Shared.Prototypes;
-
-#region Starlight
 using System.Linq;
 using Content.Shared._Starlight.Weapons.Ranged.Components;
 using Content.Shared.Interaction;
 using Content.Shared.Item;
 using Content.Shared.Lock;
 using Robust.Shared.Network;
-
-#endregion Starlight
 
 namespace Content.Shared.Weapons.Ranged.Systems;
 
@@ -33,18 +29,8 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
     [Dependency] private INetManager _net = default!;
 #endregion Starlight
 
-    public override void Initialize()
-    {
-        base.Initialize();
 
-        SubscribeLocalEvent<BatteryWeaponFireModesComponent, UseInHandEvent>(OnUseInHandEvent);
-        SubscribeLocalEvent<BatteryWeaponFireModesComponent, GetVerbsEvent<Verb>>(OnGetVerb);
-        SubscribeLocalEvent<BatteryWeaponFireModesComponent, ExaminedEvent>(OnExamined);
-        SubscribeLocalEvent<BatteryWeaponFireModesComponent, ActivateInWorldEvent>(OnInteractHandEvent); // Starlight-edit
-        SubscribeLocalEvent<BatteryWeaponFireModesComponent, AttemptShootEvent>(OnShootAttempt); // Starlight-edit
-        SubscribeLocalEvent<GunFireModeSoundsComponent, GunRefreshModifiersEvent>(OnGunRefreshModifiers); // Starlight-edit
-    }
-
+    [SubscribeLocalEvent] // Starlight-edit
     private void OnExamined(Entity<BatteryWeaponFireModesComponent> ent, ref ExaminedEvent args)
     {
         if (ent.Comp.FireModes.Count < 2)
@@ -66,10 +52,9 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
     }
 
     private BatteryWeaponFireMode GetMode(BatteryWeaponFireModesComponent component)
-    {
-        return component.FireModes[component.CurrentFireMode];
-    }
+        => component.FireModes[component.CurrentFireMode]; // Starlight-edit
 
+    [SubscribeLocalEvent] // Starlight-edit
     private void OnGetVerb(EntityUid uid, BatteryWeaponFireModesComponent component, GetVerbsEvent<Verb> args)
     {
         if (!args.CanAccess || !args.CanInteract || args.Hands == null)
@@ -119,6 +104,7 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         }
     }
 
+    [SubscribeLocalEvent] // Starlight-edit
     private void OnUseInHandEvent(Entity<BatteryWeaponFireModesComponent> ent, ref UseInHandEvent args)
     {
         if (args.Handled)
@@ -133,8 +119,7 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         if (ent.Comp.FireModes.Count < 2)
             return;
 
-        var index = (ent.Comp.CurrentFireMode + 1) % ent.Comp.FireModes.Count;
-        TrySetFireMode(ent, index, user);
+        CycleFireMode(ent, user); // Starlight
     }
 
     public bool TrySetFireMode(Entity<BatteryWeaponFireModesComponent> ent, int index, EntityUid? user = null)
@@ -153,10 +138,11 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
     private void SetFireMode(Entity<BatteryWeaponFireModesComponent> ent, int index, EntityUid? user = null)
     {
         // Starlight-start
-        if (_net.IsClient)
-            return; // Why? Conditions is server side only, we can't fully move this to server, so we just drop client here
-
         var fireMode = ent.Comp.FireModes[index];
+
+        // Conditions only exist on the server, so the client predicts only the modes without them.
+        if (_net.IsClient && fireMode.ServerOnly)
+            return;
 
         if (fireMode.Conditions != null && user != null)
         {
@@ -176,15 +162,6 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         {
             if (ammoProvider is BatteryAmmoProviderComponent projectileAmmo)
             {
-                var oldFireCost = projectileAmmo.FireCost;
-                projectileAmmo.Prototype = fireMode.Prototype;
-                projectileAmmo.FireCost = fireMode.FireCost;
-
-                float fireCostDiff = (float)fireMode.FireCost / (float)oldFireCost;
-                projectileAmmo.Shots = (int)Math.Round(projectileAmmo.Shots / fireCostDiff);
-                projectileAmmo.Capacity = (int)Math.Round(projectileAmmo.Capacity / fireCostDiff);
-                Dirty(ent, projectileAmmo);
-
                 if (user != null && _prototypeManager.TryIndex<EntityPrototype>(fireMode.Prototype, out var prototype))
                     _popupSystem.PopupPredicted(Loc.GetString("gun-set-fire-mode-popup", ("mode", prototype.Name)), ent, user);
             }
@@ -210,7 +187,16 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         // Starlight-end
     }
 
-    # region Starlight
+    #region Starlight
+
+    [SubscribeLocalEvent]
+    private void OnMapInit(Entity<BatteryWeaponFireModesComponent> ent, ref MapInitEvent args)
+    {
+        foreach (var mode in ent.Comp.FireModes)
+            mode.ServerOnly = mode.Conditions is { Count: > 0 };
+
+        Dirty(ent);
+    }
 
     private bool TryGetAmmoProvider(EntityUid uid, out object? ammoProvider)
     {
@@ -225,6 +211,7 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         return false;
     }
 
+    [SubscribeLocalEvent]
     private void OnShootAttempt(Entity<BatteryWeaponFireModesComponent> ent, ref AttemptShootEvent args)
     {
 
@@ -240,6 +227,7 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         }
     }
 
+    [SubscribeLocalEvent]
     private void OnInteractHandEvent(Entity<BatteryWeaponFireModesComponent> ent, ref ActivateInWorldEvent args)
     {
         if (!args.Complex)
@@ -251,19 +239,36 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         CycleFireMode(ent, args.User);
     }
 
-    private void CycleFireMode(Entity<BatteryWeaponFireModesComponent> ent, EntityUid user)
+    private void CycleFireMode(Entity<BatteryWeaponFireModesComponent> ent, EntityUid? user)
     {
         if (ent.Comp.FireModes.Count < 2)
             return;
 
-        var index = (ent.Comp.CurrentFireMode + 1) % ent.Comp.FireModes.Count;
+        if ((user != null) && !_accessReaderSystem.IsAllowed(user.Value, ent))
+            return;
 
-        SetFireMode(ent, index, user);
+        for (var i = 1; i < ent.Comp.FireModes.Count; i++)
+        {
+            var index = (ent.Comp.CurrentFireMode + i) % ent.Comp.FireModes.Count;
+            var fireMode = ent.Comp.FireModes[index];
+
+            if (fireMode.Conditions != null)
+            {
+                if (user == null)
+                    continue;
+
+                var conditionArgs = new FireModeConditionConditionArgs(user.Value, ent, fireMode, EntityManager);
+
+                if (!fireMode.Conditions.All(condition => condition.Condition(conditionArgs)))
+                    continue;
+            }
+
+            SetFireMode(ent, index, user);
+            return;
+        }
     }
 
-    # endregion Starlight
-
-    // Starlight-start
+    [SubscribeLocalEvent]
     private void OnGunRefreshModifiers(Entity<GunFireModeSoundsComponent> ent, ref GunRefreshModifiersEvent args)
     {
         if (!TryComp<BatteryWeaponFireModesComponent>(ent, out var fireModes))
@@ -272,5 +277,6 @@ public sealed partial class BatteryWeaponFireModesSystem : EntitySystem
         if (ent.Comp.Sounds.TryGetValue(fireModes.CurrentFireMode, out var sound))
             args = args with { SoundGunshot = sound };
     }
-    // Starlight-end
+
+    #endregion Starlight
 }

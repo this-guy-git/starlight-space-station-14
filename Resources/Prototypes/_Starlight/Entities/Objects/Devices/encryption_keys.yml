@@ -16,7 +16,7 @@
 - type: entity
   parent: [ EncryptionKey, BaseNanoTrasenContraband ]
   id: EncryptionKeyNanoTrasen
-  name: nanotrasen encryption key
+  name: NanoTrasen encryption key
   description: An encryption key used by captain's bosses' bosses.
   components:
   - type: EncryptionKey
@@ -31,7 +31,7 @@
 - type: entity
   parent: EncryptionKeyNanoTrasen
   id: EncryptionKeyNanoTrasenUnremovable
-  name: nanotrasen encryption key
+  name: NanoTrasen encryption key
   description: An encryption key used by captain's bosses' bosses.
   suffix: Unremovable
   components:
@@ -43,6 +43,8 @@
   name: soviet encryption key
   description: Priyom. Priyom.
   components:
+  - type: Contraband # Blimpuf
+    tier: Tier3
   - type: EncryptionKey
     channels:
     - Soviet
@@ -55,11 +57,13 @@
       state: soviet_label
 
 - type: entity
-  parent: [ EncryptionKey, BaseCargoContraband ]
+  parent: [ EncryptionKey, BaseSalvageContraband ]
   id: EncryptionKeyExpedition
   name: expedition encryption key
   description: An encryption key used by daring explorers.
   components:
+  - type: Contraband # Blimpuf
+    tier: Tier3
   - type: EncryptionKey
     channels:
     - Expedition
@@ -72,7 +76,7 @@
       state: expedition_label
 
 - type: entity
-  parent: [ EncryptionKey, BaseSalvageMiningContraband ]
+  parent: [ EncryptionKey, BaseSalvageContraband, BaseMiningContraband ]
   id: EncryptionKeySalvage
   name: salvage encryption key
   description: A dual encryption key used by box-loving explorers.
@@ -131,7 +135,7 @@
 - type: entity
   parent: [ EncryptionKey, BaseNanoTrasenContraband ]
   id: EncryptionKeyNCTrainer
-  name: nanotrasen career trainer encryption key
+  name: NanoTrasen career trainer encryption key
   description: An encryption key used by your well-taught corporate training team.
   components:
   - type: EncryptionKey
@@ -292,3 +296,22 @@
           state: crypt_purple
         - sprite: _Starlight/Objects/Devices/encryption_keys.rsi
           state: global_label
+
+# Gorlex
+- type: entity
+  parent: [ EncryptionKey, BaseSyndicateContraband ]
+  id: EncryptionKeyGorlex
+  name: Gorlex encryption key
+  description: An encryption key used by... wait... Who is the owner of this chip?
+  components:
+  - type: EncryptionKey
+    channels:
+    - Syndicate
+    - Gorlex
+    defaultChannel: Gorlex
+  - type: Sprite
+    layers:
+    - state: crypt_red
+    - state: synd_label
+  - type: StaticPrice
+    price: 5000

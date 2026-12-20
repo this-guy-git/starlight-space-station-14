@@ -106,7 +106,6 @@
   radioChannels:
   - Supply
   - Science
-  - Expedition #Starlight
 
   # Visual
   inventoryTemplateId: borgTall
@@ -286,6 +285,7 @@
   # Starlight start
   - BorgModuleBartending
   - BorgModuleCooking
+  - BorgModuleButcher
   - BorgModuleBotany
   - BorgModuleBooks
   # Starlight end

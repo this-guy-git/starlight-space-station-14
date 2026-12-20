@@ -26,7 +26,7 @@ namespace Content.Client.Construction.UI
         [Dependency] private EntityManager _entManager = default!;
         [Dependency] private IEntitySystemManager _systemManager = default!;
         [Dependency] private IPrototypeManager _prototypeManager = default!;
-        [Dependency] private IPlacementManager _placementManager = default!;
+        private readonly PlacementSystem _placementManager; // Starlight-edit
         [Dependency] private IUserInterfaceManager _uiManager = default!;
         [Dependency] private IPlayerManager _playerManager = default!;
         [Dependency] private IClientPreferencesManager _preferencesManager = default!;
@@ -90,6 +90,7 @@ namespace Content.Client.Construction.UI
         {
             // This is a lot easier than a factory
             IoCManager.InjectDependencies(this);
+            _placementManager = _entManager.System<PlacementSystem>(); // Starlight-edit
             _constructionView = new ConstructionMenu();
             _whitelistSystem = _entManager.System<EntityWhitelistSystem>();
             _spriteSystem = _entManager.System<SpriteSystem>();
@@ -432,10 +433,20 @@ namespace Content.Client.Construction.UI
 
                 if (_selected.Type == ConstructionType.Item)
                 {
-                    _constructionSystem.TryStartItemConstruction(_selected.ID);
+                    if (!_entManager.System<Content.Client._Starlight.Computers.RemoteControl.RemoteControlInterface>()
+                        .TryRequestItemConstruction(_selected.ID))
+                        _constructionSystem.TryStartItemConstruction(_selected.ID);
                     _constructionView.BuildButtonPressed = false;
                     return;
                 }
+
+                // Starlight start
+                if (TryBeginRemotePlacement(_selected))
+                {
+                    _constructionView.BuildButtonPressed = true;
+                    return;
+                }
+                // Starlight end
 
                 _placementManager.BeginPlacing(new PlacementInformation
                     {
@@ -446,8 +457,10 @@ namespace Content.Client.Construction.UI
 
                 UpdateGhostPlacement();
             }
-            else
+            // Starlight start
+            else if (!StopRemotePlacement())
                 _placementManager.Clear();
+            // Starlight end
 
             _constructionView.BuildButtonPressed = pressed;
         }
@@ -459,9 +472,20 @@ namespace Content.Client.Construction.UI
 
             if (_selected.Type != ConstructionType.Structure)
             {
+                // Starlight start
+                StopRemotePlacement();
+                // Starlight end
                 _placementManager.Clear();
                 return;
             }
+
+            // Starlight start
+            if (TryBeginRemotePlacement(_selected))
+            {
+                _constructionView.BuildButtonPressed = true;
+                return;
+            }
+            // Starlight end
 
             var constructSystem = _systemManager.GetEntitySystem<ConstructionSystem>();
 

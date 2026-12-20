@@ -3,7 +3,6 @@
 - type: latheRecipePack
   id: StarlightSecurityEquipmentStatic
   recipes:
-  - ClothingEyesHudSecurity
   - ForensicPad
   - Handcuffs
   - TargetClown
@@ -115,6 +114,12 @@
   - SpeedLoaderShotgunEmpty
   - SpeedLoaderShotgunSlug
   - SpeedLoaderShotgunBeanbag
+# Bolt
+  - MagazineBoltRifleEmpty
+  - MagazineBoltRifle
+  - MagazineBoltPistolEmpty
+  - MagazineBoltPistol
+  - MagazineBoxBoltRifle
 # Battery
   - MagazineBatteryLr30
 # Peacekeeper
@@ -261,54 +266,8 @@
   - WeaponLaserSvalinn
   - WeaponTemperatureGun
   - FiringPinLaser
-
-- type: latheRecipePack
-  id: StarlightSecurityMechsWeapons
-  recipes:
-  - WeaponMechCombatMissileRack8
-  - WeaponMechCombatShotgun
-  - WeaponMechCombatShotgunIncendiary
-  - WeaponMechCombatUltraRifle
-  - WeaponMechCombatXray
-  - WeaponMechChainSword
-  - WeaponMechCombatIon
-  - WeaponMechCombatAMLG90
-  - WeaponMechCombatDisabler
-  - WeaponMechCombatFlashbangLauncher
-  - WeaponMechCombatTaser
-  - WeaponMechCombatImmolationGun
-  - WeaponMechCombatSolarisLaser
-  - WeaponMechCombatFiredartLaser
-
-- type: latheRecipePack
-  id: StarlightSecurityMechsSystems
-  recipes:
-  - MechEquipmentSecGrabber
-
-- type: latheRecipePack
-  id: StarlightSecurityMechs
-  recipes:
-  - GygaxHarness
-  - GygaxArmor
-  - GygaxHead
-  - GygaxLArm
-  - GygaxLLeg
-  - GygaxRArm
-  - GygaxRLeg
-  - GygaxCentralElectronics
-  - GygaxPeripheralsElectronics
-  - GygaxTargetingElectronics
-
-  - DurandHarness
-  - DurandArmor
-  - DurandHead
-  - DurandLArm
-  - DurandLLeg
-  - DurandRArm
-  - DurandRLeg
-  - DurandCentralElectronics
-  - DurandPeripheralsElectronics
-  - DurandTargetingElectronics
+  - FiringPinAdvancedLaserReplacement
+  - FiringPinSmartLMGReplacement
 
 - type: latheRecipePack
   id: SecurityCyberLimbs
@@ -330,4 +289,3 @@
   recipes:
   - HandImplantClaws
   - HandImplantForensics
-
